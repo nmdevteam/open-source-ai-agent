@@ -1,0 +1,45 @@
+name: ci
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: android
+            command: apk --release --split-per-abi
+            output: apps/client/build/app/outputs/flutter-apk/*.apk
+          - os: windows-latest
+            platform: windows
+            command: windows --release
+            output: apps/client/build/windows/x64/runner/Release/
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - if: matrix.platform == 'android'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter create --platforms=${{ matrix.platform }} --project-name client .
+        working-directory: apps/client
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: dart test
+        working-directory: packages/model_manager
+      - run: dart test
+        working-directory: packages/ai_core
+      - run: flutter test
+        working-directory: apps/client
+      - run: flutter build ${{ matrix.command }}
+        working-directory: apps/client
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.platform }}
+          path: ${{ matrix.output }}
