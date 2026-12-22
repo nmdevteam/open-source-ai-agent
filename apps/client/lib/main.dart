@@ -3,6 +3,7 @@ import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/material.dart';
 
+import 'agent_page.dart';
 import 'auth.dart';
 import 'auth_screen.dart';
 import 'chat_page.dart';
@@ -83,6 +84,7 @@ class _OpenBotState extends State<OpenBot> {
              constraints: const BoxConstraints(maxWidth: 760),
              child: IndexedStack(index: tab, children: [
             ChatPage(s.uid, key: ValueKey(s.uid)),
+            AgentPage(s.uid),
             ListView(padding: const EdgeInsets.all(16), children: [
               ListTile(
                 leading: Image.asset('assets/icon.png', width: 40),
@@ -134,6 +136,7 @@ class _OpenBotState extends State<OpenBot> {
           destinations: const [
             NavigationDestination(
                 icon: Icon(Bx.chat), label: 'Chat'),
+            NavigationDestination(icon: Icon(Bx.bot), label: 'Agent'),
             NavigationDestination(icon: Icon(Bx.cog), label: 'Settings'),
           ],
         ),

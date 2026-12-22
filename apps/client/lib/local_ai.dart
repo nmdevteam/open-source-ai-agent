@@ -43,7 +43,7 @@ Future<void> startModel(String size, void Function(String) status) async {
   final app = File(Platform.resolvedExecutable).parent.path;
   _server = await Process.start('$app\\llama\\llama-server.exe', [
     '-m', file.path, '--host', '127.0.0.1', '--port', '8080', //
-    '-c', '4096', '--reasoning-budget', '0',
+    '-c', '4096', '--reasoning-format', 'deepseek',
   ]);
   _server!.stdout.drain<void>();
   _server!.stderr.drain<void>();

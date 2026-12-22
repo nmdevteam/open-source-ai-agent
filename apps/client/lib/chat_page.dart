@@ -18,7 +18,9 @@ class ChatPage extends StatefulWidget {
 
 class _ChatPageState extends State<ChatPage> {
   final input = TextEditingController();
-  final messages = <Map<String, String>>[];
+  var chats = <List<Map<String, String>>>[[]];
+  int current = 0;
+  List<Map<String, String>> get messages => chats[current];
   StreamSubscription<String>? reply;
   String? error;
 
@@ -35,18 +37,73 @@ class _ChatPageState extends State<ChatPage> {
     final file = await history;
     if (!await file.exists()) return;
     final saved = jsonDecode(await file.readAsString()) as List;
-    if (mounted) {
-      setState(() => messages.insertAll(
-          0, saved.map((m) => Map<String, String>.from(m as Map))));
-    }
+    if (saved.isEmpty) return;
+    // Version 0.4 stored a single flat list of messages.
+    final lists = saved.first is List ? saved : [saved];
+    if (!mounted) return;
+    setState(() {
+      chats = [
+        for (final chat in lists)
+          [
+            for (final m in chat as List)
+              Map<String, String>.from(m as Map)
+                ..update('content', (c) => splitReply(c as String).answer)
+          ]
+      ];
+      current = chats.length - 1;
+    });
   }
 
   Future<void> save() async =>
-      (await history).writeAsString(jsonEncode(messages));
+      (await history).writeAsString(jsonEncode(chats));
+
+  void finish() {
+    if (messages.isNotEmpty && messages.last['role'] == 'assistant') {
+      messages.last['content'] = splitReply(messages.last['content']!).answer;
+    }
+    setState(() => reply = null);
+    save();
+  }
+
+  void open(int index) {
+    if (reply != null) stop();
+    setState(() {
+      current = index;
+      error = null;
+    });
+  }
+
+  void newChat() {
+    if (messages.isEmpty) return;
+    if (reply != null) stop();
+    chats.add([]);
+    open(chats.length - 1);
+  }
+
+  void showChats() => showModalBottomSheet<void>(
+        context: context,
+        builder: (sheet) => ListView(children: [
+          for (var i = chats.length - 1; i >= 0; i--)
+            if (chats[i].isNotEmpty)
+              ListTile(
+                leading: const Icon(Bx.chat),
+                title: Text(chats[i].first['content']!,
+                    maxLines: 1, overflow: TextOverflow.ellipsis),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  open(i);
+                },
+              ),
+        ]),
+      );
 
   void clear() {
-    stop();
-    setState(messages.clear);
+    if (reply != null) stop();
+    setState(() {
+      chats.removeAt(current);
+      if (chats.isEmpty) chats.add([]);
+      current = chats.length - 1;
+    });
     save();
   }
 
@@ -65,10 +122,7 @@ class _ChatPageState extends State<ChatPage> {
           error = 'Could not get a reply. Is the model server running?\n$e';
           reply = null;
         }),
-        onDone: () {
-          setState(() => reply = null);
-          save();
-        },
+        onDone: finish,
         cancelOnError: true,
       );
       messages.add(answer);
@@ -77,8 +131,7 @@ class _ChatPageState extends State<ChatPage> {
 
   void stop() {
     reply?.cancel();
-    setState(() => reply = null);
-    save();
+    finish();
   }
 
   @override
@@ -103,6 +156,32 @@ class _ChatPageState extends State<ChatPage> {
         ),
       );
 
+  Widget content(String raw) {
+    final r = splitReply(raw);
+    if (r.answer.isNotEmpty) return SelectableText(r.answer);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Bx.bulb, color: violet),
+          SizedBox(width: 8),
+          Text('Thinking'),
+          TypingDots(),
+        ]),
+        if (r.thinking.isNotEmpty && reply != null)
+          SizedBox(
+            height: 60,
+            child: SingleChildScrollView(
+              reverse: true,
+              child: Text(r.thinking,
+                  style: const TextStyle(color: Colors.white54, fontSize: 12)),
+            ),
+          ),
+      ],
+    );
+  }
+
   Widget bubble(Map<String, String> m) {
     final mine = m['role'] == 'user';
     return Rise(
@@ -117,9 +196,11 @@ class _ChatPageState extends State<ChatPage> {
             color: mine ? null : panel,
             borderRadius: BorderRadius.circular(18),
           ),
-          child: m['content']!.isEmpty
-              ? const TypingDots()
-              : SelectableText(m['content']!),
+          child: mine
+              ? SelectableText(m['content']!)
+              : AnimatedSize(
+                  duration: const Duration(milliseconds: 250),
+                  child: content(m['content']!)),
         ),
       ),
     );
@@ -133,10 +214,20 @@ class _ChatPageState extends State<ChatPage> {
           subtitle: Text(Platform.isAndroid
               ? 'Phone AI is not available yet'
               : 'Start a model in Settings'),
-          trailing: IconButton(
-              tooltip: 'Clear chat',
-              onPressed: clear,
-              icon: const Icon(Bx.trash)),
+          trailing: Wrap(children: [
+            IconButton(
+                tooltip: 'New chat',
+                onPressed: newChat,
+                icon: const Icon(Bx.pen)),
+            IconButton(
+                tooltip: 'Chats',
+                onPressed: showChats,
+                icon: const Icon(Bx.chat)),
+            IconButton(
+                tooltip: 'Delete chat',
+                onPressed: clear,
+                icon: const Icon(Bx.trash)),
+          ]),
         ),
         Expanded(
           child: ListView(
