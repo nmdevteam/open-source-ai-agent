@@ -1,4 +1,6 @@
-# Open-Source AI Agent
+# Open Bot
+
+![logo](branding/icon.png)
 Local-first AI agent for Windows and Android. Early stage.
 
 See [INSTALLATION.md](INSTALLATION.md) to run it and [MODELS.md](MODELS.md) for model downloads.

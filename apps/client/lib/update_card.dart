@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import 'local_ai.dart';
 import 'updater.dart';
 
 class UpdateCard extends StatefulWidget {
@@ -55,6 +56,7 @@ class _UpdateCardState extends State<UpdateCard> {
 
   Future<void> apply() async {
     try {
+      stopModel();
       await install(ready!);
     } catch (e) {
       if (mounted) setState(() => status = 'Could not install: $e');

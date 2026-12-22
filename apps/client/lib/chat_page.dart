@@ -1,10 +1,14 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:ai_core/ai_core.dart';
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
 
 class ChatPage extends StatefulWidget {
-  const ChatPage({super.key});
+  const ChatPage(this.uid, {super.key});
+  final String uid;
 
   @override
   State<ChatPage> createState() => _ChatPageState();
@@ -15,6 +19,34 @@ class _ChatPageState extends State<ChatPage> {
   final messages = <Map<String, String>>[];
   StreamSubscription<String>? reply;
   String? error;
+
+  Future<File> get history async => File(
+      '${(await getApplicationSupportDirectory()).path}/chats_${widget.uid}.json');
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    final file = await history;
+    if (!await file.exists()) return;
+    final saved = jsonDecode(await file.readAsString()) as List;
+    if (mounted) {
+      setState(() => messages.insertAll(
+          0, saved.map((m) => Map<String, String>.from(m as Map))));
+    }
+  }
+
+  Future<void> save() async =>
+      (await history).writeAsString(jsonEncode(messages));
+
+  void clear() {
+    stop();
+    setState(messages.clear);
+    save();
+  }
 
   void send() {
     final text = input.text.trim();
@@ -31,7 +63,10 @@ class _ChatPageState extends State<ChatPage> {
           error = 'Could not get a reply. Is the model server running?\n$e';
           reply = null;
         }),
-        onDone: () => setState(() => reply = null),
+        onDone: () {
+          setState(() => reply = null);
+          save();
+        },
         cancelOnError: true,
       );
       messages.add(answer);
@@ -41,6 +76,7 @@ class _ChatPageState extends State<ChatPage> {
   void stop() {
     reply?.cancel();
     setState(() => reply = null);
+    save();
   }
 
   @override
@@ -53,6 +89,11 @@ class _ChatPageState extends State<ChatPage> {
   @override
   Widget build(BuildContext context) => SafeArea(
         child: Column(children: [
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+                onPressed: clear, child: const Text('Clear chat')),
+          ),
           Expanded(
             child: messages.isEmpty
                 ? const Center(child: Text('Ask your local model anything.'))
@@ -70,7 +111,10 @@ class _ChatPageState extends State<ChatPage> {
                           : null,
                       child: Padding(
                         padding: const EdgeInsets.all(12),
-                        child: SelectableText(m['content']!),
+                        child: m['content']!.isEmpty
+                            ? const SizedBox(
+                                width: 48, child: LinearProgressIndicator())
+                            : SelectableText(m['content']!),
                       ),
                     ),
                   ),

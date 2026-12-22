@@ -1,125 +1,156 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
+import 'auth.dart';
+import 'auth_screen.dart';
 import 'chat_page.dart';
+import 'legal.dart';
+import 'local_ai.dart';
 import 'update_card.dart';
 
-void main() => runApp(const AgentApp());
+void main() => runApp(const OpenBot());
 
-const ink = Color(0xFF070B18);
-const panel = Color(0xFF111831);
-const blue = Color(0xFF4C8DFF);
-const violet = Color(0xFF9B7BFF);
-
-class AgentApp extends StatelessWidget {
-  const AgentApp({super.key});
+class OpenBot extends StatefulWidget {
+  const OpenBot({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final round = BorderRadius.circular(20);
-    return MaterialApp(
-      title: 'AI Agent',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: blue,
-          primary: blue,
-          secondary: violet,
-          surface: ink,
-          brightness: Brightness.dark,
-        ),
-        scaffoldBackgroundColor: ink,
-        cardTheme: CardThemeData(
-          color: panel,
-          elevation: 0,
-          shape: RoundedRectangleBorder(borderRadius: round),
-        ),
-        inputDecorationTheme: InputDecorationTheme(
-          filled: true,
-          fillColor: panel,
-          border: OutlineInputBorder(
-              borderRadius: round, borderSide: BorderSide.none),
-        ),
-      ),
-      home: const Shell(),
-    );
+  State<OpenBot> createState() => _OpenBotState();
+}
+
+class _OpenBotState extends State<OpenBot> {
+  final nav = GlobalKey<NavigatorState>();
+  late final AppLifecycleListener life;
+  Session? session;
+  bool loading = true;
+  int tab = 0;
+  String model = '1.7B', status = 'Choose a model and press Start';
+  bool starting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    life = AppLifecycleListener(onExitRequested: () async {
+      stopModel();
+      return AppExitResponse.exit;
+    });
+    restore().then((s) => session = s).catchError((Object _) => null)
+        .whenComplete(() => setState(() => loading = false));
   }
-}
-
-class Shell extends StatefulWidget {
-  const Shell({super.key});
 
   @override
-  State<Shell> createState() => _ShellState();
-}
+  void dispose() {
+    life.dispose();
+    super.dispose();
+  }
 
-class _ShellState extends State<Shell> {
-  int index = 0;
+  Future<void> start() async {
+    setState(() => starting = true);
+    try {
+      await startModel(model, (s) => setState(() => status = s));
+    } catch (e) {
+      status = '$e';
+    }
+    setState(() => starting = false);
+  }
 
-  @override
-  Widget build(BuildContext context) => Scaffold(
+  void leave(Future<void> Function() action) async {
+    try {
+      await action();
+      setState(() {
+        session = null;
+        tab = 0;
+      });
+    } catch (e) {
+      setState(() => status = '$e');
+    }
+  }
+
+  Widget page(String title, String body) => ListTile(
+        title: Text(title),
+        onTap: () => nav.currentState!
+            .push(MaterialPageRoute(builder: (_) => LegalPage(title, body))),
+      );
+
+  Widget home(Session s) => Scaffold(
         body: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 760),
-              child: IndexedStack(
-                index: index,
-                children: const [HomePage(), ChatPage()],
+          child: IndexedStack(index: tab, children: [
+            ChatPage(s.uid, key: ValueKey(s.uid)),
+            ListView(padding: const EdgeInsets.all(16), children: [
+              ListTile(
+                leading: Image.asset('assets/icon.png', width: 40),
+                title: const Text('Open Bot'),
+                subtitle: Text(s.email),
               ),
-            ),
-          ),
+              if (Platform.isWindows)
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(children: [
+                      SegmentedButton<String>(
+                        segments: [
+                          for (final m in models)
+                            ButtonSegment(value: m, label: Text('Qwen3 $m')),
+                        ],
+                        selected: {model},
+                        onSelectionChanged: (v) =>
+                            setState(() => model = v.first),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(status),
+                      const SizedBox(height: 8),
+                      starting
+                          ? const LinearProgressIndicator()
+                          : FilledButton(
+                              onPressed: start, child: const Text('Start')),
+                    ]),
+                  ),
+                ),
+              const UpdateCard(),
+              page('Privacy Policy', privacy),
+              page('Terms and Conditions', terms),
+              ListTile(
+                  title: const Text('Sign out'), onTap: () => leave(signOut)),
+              ListTile(
+                title: const Text('Delete account (tap and hold)'),
+                onLongPress: () => leave(() => deleteAccount(s)),
+              ),
+            ]),
+          ]),
         ),
         bottomNavigationBar: NavigationBar(
-          backgroundColor: panel,
-          selectedIndex: index,
-          onDestinationSelected: (i) => setState(() => index = i),
+          selectedIndex: tab,
+          onDestinationSelected: (i) => setState(() => tab = i),
           destinations: const [
-            NavigationDestination(icon: Icon(Icons.blur_on), label: 'Home'),
             NavigationDestination(
                 icon: Icon(Icons.forum_outlined), label: 'Chat'),
+            NavigationDestination(icon: Icon(Icons.tune), label: 'Settings'),
           ],
         ),
       );
-}
-
-class HomePage extends StatelessWidget {
-  const HomePage({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        ShaderMask(
-          shaderCallback: (r) =>
-              const LinearGradient(colors: [blue, violet]).createShader(r),
-          child: Text(
-            'Your AI,\non your machine.',
-            style: text.displaySmall?.copyWith(
-                color: Colors.white,
-                fontWeight: FontWeight.w800,
-                height: 1.05),
+  Widget build(BuildContext context) => MaterialApp(
+        navigatorKey: nav,
+        title: 'Open Bot',
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: const Color(0xFF4C8DFF),
+            secondary: const Color(0xFF9B7BFF),
+            surface: const Color(0xFF070B18),
+            brightness: Brightness.dark,
           ),
+          inputDecorationTheme: const InputDecorationTheme(
+              filled: true, border: OutlineInputBorder()),
         ),
-        const SizedBox(height: 12),
-        Text(
-          Theme.of(context).platform == TargetPlatform.android
-              ? 'On-device chat for Android is still being built.'
-              : 'Chat runs through the model server on this PC.',
+        home: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 350),
+          child: loading
+              ? const Scaffold(body: Center(child: CircularProgressIndicator()))
+              : session == null
+                  ? AuthScreen((s) => setState(() => session = s))
+                  : home(session!),
         ),
-        const SizedBox(height: 24),
-        const UpdateCard(),
-        const SizedBox(height: 24),
-        Text('Coming next', style: text.titleMedium),
-        const SizedBox(height: 8),
-        const Wrap(spacing: 8, runSpacing: 8, children: [
-          Chip(label: Text('Model manager')),
-          Chip(label: Text('Agents')),
-          Chip(label: Text('Voice')),
-          Chip(label: Text('Vision')),
-          Chip(label: Text('Remote control')),
-        ]),
-      ],
-    );
-  }
+      );
 }

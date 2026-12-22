@@ -25,7 +25,7 @@ bool isNewer(String candidate, String current) {
 }
 
 String get assetName {
-  if (Platform.isWindows) return 'OpenSourceAI-Agent-Setup-x64.msi';
+  if (Platform.isWindows) return 'OpenBot-Setup-x64.msi';
   final abi = switch (Abi.current()) {
     Abi.androidArm => 'armeabi-v7a',
     Abi.androidX64 => 'x86_64',

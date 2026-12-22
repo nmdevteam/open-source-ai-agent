@@ -13,8 +13,15 @@ jobs:
         with: {distribution: temurin, java-version: 17}
       - uses: subosito/flutter-action@v2
         with: {channel: stable}
-      - run: flutter create --platforms=android --org io.github.nmdevteam --project-name client .
+      - run: flutter create --platforms=android --org com.nmdevteam --project-name client .
         working-directory: apps/client
+      - name: Brand as Open Bot
+        run: |
+          cd apps/client/android/app
+          sed -i 's/applicationId = "com.nmdevteam.client"/applicationId = "com.nmdevteam.openbot"/' build.gradle.kts
+          grep -q com.nmdevteam.openbot build.gradle.kts
+          sed -i 's/android:label="client"/android:label="Open Bot"/' src/main/AndroidManifest.xml
+          for d in src/main/res/mipmap-*dpi; do cp ../../../../branding/icon.png $d/ic_launcher.png; done
       - name: Allow network and update installs
         run: sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/><application|' apps/client/android/app/src/main/AndroidManifest.xml
       - run: flutter pub get
@@ -50,25 +57,38 @@ jobs:
       - run: flutter create --platforms=windows --project-name client .
         working-directory: apps/client
       - run: flutter pub get
+      - name: Brand as Open Bot
+        shell: bash
+        run: |
+          cp branding/app_icon.ico apps/client/windows/runner/resources/app_icon.ico
+          sed -i 's/L"client"/L"Open Bot"/' apps/client/windows/runner/main.cpp
       - run: flutter build windows --release --dart-define=APP_VERSION=${{ github.ref_name }}
         working-directory: apps/client
+      - name: Bundle llama.cpp
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/ggml-org/llama.cpp/releases/download/b13040/llama-b13040-bin-win-cpu-x64.zip -OutFile llama.zip
+          $out = "apps\client\build\windows\x64\runner\Release\llama"
+          Expand-Archive llama.zip $out
+          if (-not (Test-Path "$out\llama-server.exe")) { throw "llama-server missing" }
+          & "$out\llama-server.exe" --version
       - name: Build MSI
         shell: pwsh
         run: |
           dotnet tool install --global wix --version 5.0.2
-          wix build installers/windows/Package.wxs -arch x64 -d "Version=$($env:GITHUB_REF_NAME.TrimStart('v'))" -d "Source=$pwd\apps\client\build\windows\x64\runner\Release" -o OpenSourceAI-Agent-Setup-x64.msi
+          wix build installers/windows/Package.wxs -arch x64 -d "Version=$($env:GITHUB_REF_NAME.TrimStart('v'))" -d "Source=$pwd\apps\client\build\windows\x64\runner\Release" -o OpenBot-Setup-x64.msi
           if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: Verify install and uninstall
         shell: pwsh
         run: |
-          $msi = "$pwd\OpenSourceAI-Agent-Setup-x64.msi"
-          $exe = "$env:ProgramFiles\Open Source AI Agent\client.exe"
+          $msi = "$pwd\OpenBot-Setup-x64.msi"
+          $exe = "$env:ProgramFiles\Open Bot\client.exe"
           Start-Process msiexec -ArgumentList "/i `"$msi`" /qn" -Wait
           if (-not (Test-Path $exe)) { throw "Install failed" }
           Start-Process msiexec -ArgumentList "/x `"$msi`" /qn" -Wait
           if (Test-Path $exe) { throw "Uninstall failed" }
       - uses: actions/upload-artifact@v4
-        with: {name: windows, path: OpenSourceAI-Agent-Setup-x64.msi, if-no-files-found: error}
+        with: {name: windows, path: OpenBot-Setup-x64.msi, if-no-files-found: error}
   publish:
     needs: [android, windows]
     runs-on: ubuntu-latest
@@ -80,6 +100,6 @@ jobs:
       - run: cd dist && sha256sum * > SHA256SUMS.txt
       - run: >
           gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --prerelease --generate-notes
-          --notes "Early build. Windows has local chat (needs a separate llama-server). Android is an app shell only. Uninstall v0.1.0 once before installing on Android."
+          --notes "Open Bot: sign-in, local chat history, built-in model runner on Windows. On-device Android AI is not available yet."
         env:
           GH_TOKEN: ${{ github.token }}
