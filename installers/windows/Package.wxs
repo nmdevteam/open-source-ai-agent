@@ -1,0 +1,23 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Open Source AI Agent" Manufacturer="nmdevteam" Version="$(Version)"
+           UpgradeCode="6F1B3C52-8D4A-4E7B-9A21-5C0E7D9B4F13" Scope="perMachine">
+    <MajorUpgrade DowngradeErrorMessage="A newer version is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Open Source AI Agent" />
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="StartMenu">
+        <Shortcut Id="AppShortcut" Name="Open Source AI Agent" Target="[INSTALLFOLDER]client.exe" WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKLM" Key="Software\OpenSourceAIAgent" Name="installed" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+    <ComponentGroup Id="App" Directory="INSTALLFOLDER">
+      <Files Include="$(Source)\**" />
+    </ComponentGroup>
+    <Feature Id="Main">
+      <ComponentGroupRef Id="App" />
+      <ComponentRef Id="StartMenu" />
+    </Feature>
+  </Package>
+</Wix>
