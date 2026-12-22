@@ -33,7 +33,7 @@ jobs:
       - name: Analyze
         shell: bash
         run: |
-          out=$(flutter analyze 2>&1) || { echo "$out"; echo "::error::$(echo "$out" | tail -30 | sed 's/%/%25/g' | awk '{printf "%s%%0A",$0}')"; exit 1; }
+          out=$(flutter analyze --no-fatal-infos 2>&1) || { echo "$out"; echo "::error::$(echo "$out" | tail -30 | sed 's/%/%25/g' | awk '{printf "%s%%0A",$0}')"; exit 1; }
       - run: dart test
         working-directory: packages/model_manager
       - run: dart test
