@@ -8,6 +8,7 @@ import 'auth_screen.dart';
 import 'chat_page.dart';
 import 'legal.dart';
 import 'local_ai.dart';
+import 'ui.dart';
 import 'update_card.dart';
 
 void main() => runApp(const OpenBot());
@@ -69,13 +70,18 @@ class _OpenBotState extends State<OpenBot> {
 
   Widget page(String title, String body) => ListTile(
         title: Text(title),
+        leading: Icon(title.startsWith('Privacy') ? Bx.shield : Bx.doc),
         onTap: () => nav.currentState!
             .push(MaterialPageRoute(builder: (_) => LegalPage(title, body))),
       );
 
   Widget home(Session s) => Scaffold(
-        body: SafeArea(
-          child: IndexedStack(index: tab, children: [
+        body: Aurora(
+          child: SafeArea(
+           child: Center(
+            child: ConstrainedBox(
+             constraints: const BoxConstraints(maxWidth: 760),
+             child: IndexedStack(index: tab, children: [
             ChatPage(s.uid, key: ValueKey(s.uid)),
             ListView(padding: const EdgeInsets.all(16), children: [
               ListTile(
@@ -111,21 +117,24 @@ class _OpenBotState extends State<OpenBot> {
               page('Privacy Policy', privacy),
               page('Terms and Conditions', terms),
               ListTile(
+                  leading: const Icon(Bx.out),
                   title: const Text('Sign out'), onTap: () => leave(signOut)),
               ListTile(
+                leading: const Icon(Bx.userx),
                 title: const Text('Delete account (tap and hold)'),
                 onLongPress: () => leave(() => deleteAccount(s)),
               ),
             ]),
           ]),
+        ))),
         ),
         bottomNavigationBar: NavigationBar(
           selectedIndex: tab,
           onDestinationSelected: (i) => setState(() => tab = i),
           destinations: const [
             NavigationDestination(
-                icon: Icon(Icons.forum_outlined), label: 'Chat'),
-            NavigationDestination(icon: Icon(Icons.tune), label: 'Settings'),
+                icon: Icon(Bx.chat), label: 'Chat'),
+            NavigationDestination(icon: Icon(Bx.cog), label: 'Settings'),
           ],
         ),
       );
@@ -135,16 +144,7 @@ class _OpenBotState extends State<OpenBot> {
         navigatorKey: nav,
         title: 'Open Bot',
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xFF4C8DFF),
-            secondary: const Color(0xFF9B7BFF),
-            surface: const Color(0xFF070B18),
-            brightness: Brightness.dark,
-          ),
-          inputDecorationTheme: const InputDecorationTheme(
-              filled: true, border: OutlineInputBorder()),
-        ),
+        theme: appTheme(),
         home: AnimatedSwitcher(
           duration: const Duration(milliseconds: 350),
           child: loading

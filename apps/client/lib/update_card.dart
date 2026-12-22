@@ -44,7 +44,7 @@ class _UpdateCardState extends State<UpdateCard> {
           ? 'v$appVersion is up to date'
           : '${update.version} is ready to install';
     } catch (e) {
-      status = 'Update check failed: $e';
+      status = 'Updates are unavailable right now.';
     }
     if (mounted) {
       setState(() {

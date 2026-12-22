@@ -62,7 +62,7 @@ jobs:
         run: |
           cp branding/app_icon.ico apps/client/windows/runner/resources/app_icon.ico
           sed -i 's/L"client"/L"Open Bot"/' apps/client/windows/runner/main.cpp
-      - run: flutter build windows --release --dart-define=APP_VERSION=${{ github.ref_name }}
+      - run: flutter build windows --release --dart-define=APP_VERSION=${{ github.ref_name }} "--dart-define=GOOGLE_DESKTOP_ID=${{ vars.GOOGLE_DESKTOP_ID }}" "--dart-define=GOOGLE_DESKTOP_SECRET=${{ secrets.GOOGLE_DESKTOP_SECRET }}"
         working-directory: apps/client
       - name: Bundle llama.cpp
         shell: pwsh
