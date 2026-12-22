@@ -75,7 +75,7 @@ class _ChatPageState extends State<ChatPage> {
           [
             for (final m in chat as List)
               Map<String, String>.from(m as Map)
-                ..update('content', (c) => splitReply(c as String).answer)
+                ..update('content', (c) => splitReply(c).answer)
           ]
       ];
       current = chats.length - 1;
