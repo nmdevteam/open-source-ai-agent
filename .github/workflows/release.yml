@@ -13,8 +13,10 @@ jobs:
         with: {distribution: temurin, java-version: 17}
       - uses: subosito/flutter-action@v2
         with: {channel: stable}
-      - run: flutter create --platforms=android --project-name client .
+      - run: flutter create --platforms=android --org io.github.nmdevteam --project-name client .
         working-directory: apps/client
+      - name: Allow network and update installs
+        run: sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/><application|' apps/client/android/app/src/main/AndroidManifest.xml
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: dart test
@@ -23,8 +25,20 @@ jobs:
         working-directory: packages/ai_core
       - run: flutter test
         working-directory: apps/client
-      - run: flutter build apk --release --split-per-abi
+      - run: flutter build apk --release --split-per-abi --build-name="${GITHUB_REF_NAME#v}" --dart-define=APP_VERSION="${GITHUB_REF_NAME#v}" --build-number="$(echo "${GITHUB_REF_NAME#v}" | awk -F. '{print $1*10000+$2*100+$3}')"
         working-directory: apps/client
+      - name: Sign with the permanent key
+        env:
+          KEY: ${{ secrets.ANDROID_KEYSTORE }}
+          PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          test -n "$KEY" && echo "$KEY" | base64 -d > "$RUNNER_TEMP/key.p12"
+          signer=$(ls $ANDROID_HOME/build-tools/*/apksigner | sort -V | tail -1)
+          for f in apps/client/build/app/outputs/flutter-apk/*.apk; do
+            $signer sign --ks "$RUNNER_TEMP/key.p12" --ks-pass env:PASS "$f"
+            $signer verify "$f"
+          done
+          rm -f apps/client/build/app/outputs/flutter-apk/*.idsig
       - uses: actions/upload-artifact@v4
         with: {name: android, path: apps/client/build/app/outputs/flutter-apk/*.apk, if-no-files-found: error}
   windows:
@@ -36,7 +50,7 @@ jobs:
       - run: flutter create --platforms=windows --project-name client .
         working-directory: apps/client
       - run: flutter pub get
-      - run: flutter build windows --release
+      - run: flutter build windows --release --dart-define=APP_VERSION=${{ github.ref_name }}
         working-directory: apps/client
       - name: Build MSI
         shell: pwsh
@@ -66,6 +80,6 @@ jobs:
       - run: cd dist && sha256sum * > SHA256SUMS.txt
       - run: >
           gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --prerelease --generate-notes
-          --notes "Early build. Windows has local chat (needs a separate llama-server). Android is an app shell only. APKs are test-signed."
+          --notes "Early build. Windows has local chat (needs a separate llama-server). Android is an app shell only. Uninstall v0.1.0 once before installing on Android."
         env:
           GH_TOKEN: ${{ github.token }}

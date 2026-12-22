@@ -1,6 +1,6 @@
 name: client
 publish_to: none
-version: 0.1.0+1
+version: 0.2.0+200
 resolution: workspace
 environment:
   sdk: ^3.6.0
@@ -8,6 +8,9 @@ dependencies:
   flutter:
     sdk: flutter
   ai_core: any
+  crypto: ^3.0.3
+  open_filex: ^4.7.0
+  path_provider: ^2.1.5
 dev_dependencies:
   flutter_test:
     sdk: flutter

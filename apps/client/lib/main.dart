@@ -1,42 +1,48 @@
 import 'package:flutter/material.dart';
 
 import 'chat_page.dart';
+import 'update_card.dart';
 
 void main() => runApp(const AgentApp());
 
-const sections = <(String, IconData)>[
-  ('Home', Icons.home_outlined),
-  ('Chat', Icons.chat_bubble_outline),
-  ('Agents', Icons.hub_outlined),
-  ('Tasks', Icons.checklist),
-  ('Devices', Icons.devices),
-  ('Remote Desktop', Icons.desktop_windows_outlined),
-  ('Models', Icons.memory),
-  ('Voice', Icons.mic_none),
-  ('Vision', Icons.visibility_outlined),
-  ('Workspace', Icons.folder_outlined),
-  ('Memory', Icons.bookmark_border),
-  ('Security', Icons.shield_outlined),
-  ('Settings', Icons.settings_outlined),
-];
+const ink = Color(0xFF070B18);
+const panel = Color(0xFF111831);
+const blue = Color(0xFF4C8DFF);
+const violet = Color(0xFF9B7BFF);
 
 class AgentApp extends StatelessWidget {
   const AgentApp({super.key});
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-        title: 'AI Agent',
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xFF3D7BFF),
-            secondary: const Color(0xFF8B5CF6),
-            surface: const Color(0xFF070B18),
-            brightness: Brightness.dark,
-          ),
+  Widget build(BuildContext context) {
+    final round = BorderRadius.circular(20);
+    return MaterialApp(
+      title: 'AI Agent',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: blue,
+          primary: blue,
+          secondary: violet,
+          surface: ink,
+          brightness: Brightness.dark,
         ),
-        home: const Shell(),
-      );
+        scaffoldBackgroundColor: ink,
+        cardTheme: CardThemeData(
+          color: panel,
+          elevation: 0,
+          shape: RoundedRectangleBorder(borderRadius: round),
+        ),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: panel,
+          border: OutlineInputBorder(
+              borderRadius: round, borderSide: BorderSide.none),
+        ),
+      ),
+      home: const Shell(),
+    );
+  }
 }
 
 class Shell extends StatefulWidget {
@@ -51,31 +57,69 @@ class _ShellState extends State<Shell> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(sections[index].$1)),
-        drawer: Builder(
-          builder: (drawerContext) => NavigationDrawer(
-            selectedIndex: index,
-            onDestinationSelected: (i) {
-              setState(() => index = i);
-              Navigator.pop(drawerContext);
-            },
-            children: [
-              for (final (label, icon) in sections)
-                NavigationDrawerDestination(
-                  icon: Icon(icon),
-                  label: Text(label),
-                ),
-            ],
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: IndexedStack(
+                index: index,
+                children: const [HomePage(), ChatPage()],
+              ),
+            ),
           ),
         ),
-        body: IndexedStack(
-          index: index == 1 ? 1 : 0,
-          children: [
-            Center(
-              child: Text('${sections[index].$1} is not implemented yet.'),
-            ),
-            const ChatPage(),
+        bottomNavigationBar: NavigationBar(
+          backgroundColor: panel,
+          selectedIndex: index,
+          onDestinationSelected: (i) => setState(() => index = i),
+          destinations: const [
+            NavigationDestination(icon: Icon(Icons.blur_on), label: 'Home'),
+            NavigationDestination(
+                icon: Icon(Icons.forum_outlined), label: 'Chat'),
           ],
         ),
       );
+}
+
+class HomePage extends StatelessWidget {
+  const HomePage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        ShaderMask(
+          shaderCallback: (r) =>
+              const LinearGradient(colors: [blue, violet]).createShader(r),
+          child: Text(
+            'Your AI,\non your machine.',
+            style: text.displaySmall?.copyWith(
+                color: Colors.white,
+                fontWeight: FontWeight.w800,
+                height: 1.05),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          Theme.of(context).platform == TargetPlatform.android
+              ? 'On-device chat for Android is still being built.'
+              : 'Chat runs through the model server on this PC.',
+        ),
+        const SizedBox(height: 24),
+        const UpdateCard(),
+        const SizedBox(height: 24),
+        Text('Coming next', style: text.titleMedium),
+        const SizedBox(height: 8),
+        const Wrap(spacing: 8, runSpacing: 8, children: [
+          Chip(label: Text('Model manager')),
+          Chip(label: Text('Agents')),
+          Chip(label: Text('Voice')),
+          Chip(label: Text('Vision')),
+          Chip(label: Text('Remote control')),
+        ]),
+      ],
+    );
+  }
 }

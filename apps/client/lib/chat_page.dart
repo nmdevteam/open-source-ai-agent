@@ -54,7 +54,9 @@ class _ChatPageState extends State<ChatPage> {
   Widget build(BuildContext context) => SafeArea(
         child: Column(children: [
           Expanded(
-            child: ListView(
+            child: messages.isEmpty
+                ? const Center(child: Text('Ask your local model anything.'))
+                : ListView(
               padding: const EdgeInsets.all(16),
               children: [
                 for (final m in messages)
@@ -63,6 +65,9 @@ class _ChatPageState extends State<ChatPage> {
                         ? Alignment.centerRight
                         : Alignment.centerLeft,
                     child: Card(
+                      color: m['role'] == 'user'
+                          ? Theme.of(context).colorScheme.primaryContainer
+                          : null,
                       child: Padding(
                         padding: const EdgeInsets.all(12),
                         child: SelectableText(m['content']!),
